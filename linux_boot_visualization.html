@@ -1,0 +1,517 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --green: #3fb950;
+    --blue: #58a6ff;
+    --amber: #d29922;
+    --purple: #bc8cff;
+    --red: #f85149;
+    --muted: #8b949e;
+    --text: #e6edf3;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .header {
+    text-align: center;
+    padding: 2rem 1rem 1rem;
+    font-family: 'Syne', sans-serif;
+  }
+
+  .header h1 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--green);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .header p {
+    color: var(--muted);
+    font-size: 0.78rem;
+    margin-top: 0.3rem;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .pipeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 1.5rem 1rem 2rem;
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  .stage {
+    position: relative;
+    opacity: 0;
+    transform: translateX(-20px);
+    transition: opacity 0.4s, transform 0.4s;
+  }
+
+  .stage.visible {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  .stage-inner {
+    display: grid;
+    grid-template-columns: 80px 1fr;
+    gap: 0;
+    cursor: pointer;
+  }
+
+  .stage-inner:hover .card { border-color: var(--stage-color, var(--green)); }
+
+  .timeline-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+
+  .dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--stage-color, var(--green));
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 8px var(--stage-color, var(--green));
+    flex-shrink: 0;
+    margin-top: 18px;
+    z-index: 2;
+  }
+
+  .line {
+    width: 2px;
+    flex: 1;
+    background: linear-gradient(to bottom, var(--stage-color, var(--border)), var(--border));
+    margin-top: 4px;
+    min-height: 20px;
+  }
+
+  .stage:last-child .line { display: none; }
+
+  .label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-top: 6px;
+    text-align: center;
+    width: 64px;
+    line-height: 1.3;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 8px;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--stage-color, var(--green));
+    border-radius: 10px 0 0 10px;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .tag {
+    font-size: 0.6rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--stage-color, var(--green));
+    color: #000;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .card-desc {
+    font-size: 0.72rem;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-bottom: 8px;
+  }
+
+  .code-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 0.68rem;
+    color: var(--green);
+    line-height: 1.6;
+    overflow-x: auto;
+  }
+
+  .code-block .kw { color: var(--blue); }
+  .code-block .comment { color: var(--muted); }
+  .code-block .val { color: var(--amber); }
+  .code-block .path { color: var(--purple); }
+
+  .expand-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    padding: 4px 10px;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: color 0.2s, border-color 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .expand-btn:hover { color: var(--text); border-color: var(--stage-color); }
+
+  .expandable {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.4s ease;
+  }
+
+  .expandable.open { max-height: 400px; }
+
+  .detail-list {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .detail-item {
+    display: flex;
+    gap: 8px;
+    font-size: 0.68rem;
+    align-items: flex-start;
+  }
+
+  .detail-item .di { color: var(--stage-color); flex-shrink: 0; }
+  .detail-item span { color: var(--muted); line-height: 1.5; }
+
+  .progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 2px;
+    background: var(--green);
+    transition: width 0.5s ease;
+    z-index: 100;
+    box-shadow: 0 0 6px var(--green);
+  }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    flex-wrap: wrap;
+    padding: 0 1rem 1.5rem;
+    font-size: 0.68rem;
+    color: var(--muted);
+  }
+
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+</style>
+</head>
+<body>
+
+<div class="progress-bar" id="progress" style="width: 0%"></div>
+
+<div class="header">
+  <h1>Linux Boot Sequence</h1>
+  <p>Power-on → BIOS/UEFI → Bootloader → Kernel → Init → Login</p>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#f85149"></div>Firmware</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#d29922"></div>Bootloader</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#58a6ff"></div>Kernel</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#3fb950"></div>Init system</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#bc8cff"></div>Userspace</div>
+</div>
+
+<div class="pipeline" id="pipeline"></div>
+
+<script>
+const stages = [
+  {
+    tag: 'Power On',
+    title: 'Power-On Self-Test (POST)',
+    color: '#f85149',
+    timing: '~1–3s',
+    desc: 'CPU resets to a known state. Firmware (BIOS/UEFI) stored in flash ROM runs POST — checking RAM, CPU registers, storage devices, and peripherals.',
+    code: [
+      '<span class="comment">; CPU starts executing from reset vector</span>',
+      '<span class="kw">CS</span>:<span class="kw">IP</span> = <span class="val">0xFFFF</span>:<span class="val">0x0000</span>  <span class="comment">; BIOS entry</span>',
+      '<span class="kw">POST</span>: RAM ✓  CPU ✓  PCI ✓  NVMe ✓',
+    ],
+    details: [
+      'CPU starts in real mode (16-bit)',
+      'Memory controller initialized, RAM tested',
+      'PCI/PCIe bus enumerated, devices detected',
+      'UEFI firmware loads GOP (Graphics Output Protocol)',
+      'Secure Boot keys validated if enabled',
+    ]
+  },
+  {
+    tag: 'UEFI / BIOS',
+    title: 'Firmware Boot Manager',
+    color: '#f85149',
+    timing: '~1–2s',
+    desc: 'UEFI reads the EFI System Partition (ESP) on disk. The boot manager selects the correct EFI executable. Legacy BIOS reads the Master Boot Record (MBR) instead.',
+    code: [
+      '<span class="path">/dev/nvme0n1p1</span>  <span class="comment"># EFI System Partition</span>',
+      '<span class="path">/EFI/BOOT/bootx64.efi</span>',
+      '<span class="kw">Secure Boot</span>: signature verified ✓',
+    ],
+    details: [
+      'ESP is a FAT32 partition (~100–500 MB)',
+      'UEFI reads BootOrder NVRAM variable to choose loader',
+      'Hands off to the EFI application (e.g. GRUB, systemd-boot)',
+      'Provides runtime services (time, variable storage) to OS',
+    ]
+  },
+  {
+    tag: 'Bootloader',
+    title: 'GRUB2 / systemd-boot',
+    color: '#d29922',
+    timing: '~1–5s',
+    desc: 'The bootloader presents a menu, loads the Linux kernel image (vmlinuz) and initial RAM disk (initrd/initramfs) into memory, then transfers control to the kernel.',
+    code: [
+      '<span class="kw">linux</span>  <span class="path">/vmlinuz-6.8.0</span> root=<span class="path">/dev/nvme0n1p3</span>',
+      '<span class="kw">initrd</span> <span class="path">/initramfs-6.8.0.img</span>',
+      '<span class="kw">boot</span>',
+    ],
+    details: [
+      'GRUB config lives at /boot/grub/grub.cfg',
+      'Loads kernel to ~1 MB in RAM (protected mode)',
+      'initramfs is a compressed cpio archive (~40-80 MB)',
+      'Kernel command line appended (quiet splash, ro, etc.)',
+      'KASLR randomizes kernel base address for security',
+    ]
+  },
+  {
+    tag: 'Kernel Init',
+    title: 'Kernel Decompression & Setup',
+    color: '#58a6ff',
+    timing: '~0.5s',
+    desc: 'The kernel decompresses itself, switches to protected/long mode, sets up memory management (paging, GDT, IDT), discovers hardware via ACPI tables, and mounts initramfs.',
+    code: [
+      'Decompressing Linux... <span class="val">done</span>',
+      'Booting the kernel.',
+      '[    <span class="val">0.000000</span>] Linux version <span class="val">6.8.0</span>',
+      '[    <span class="val">0.000000</span>] BIOS-provided memory map:',
+    ],
+    details: [
+      'Switches CPU to 64-bit long mode',
+      'Sets up page tables, enables virtual memory',
+      'Parses ACPI tables for CPU topology, APIC, PCI',
+      'Initializes memory allocator (buddy + slab)',
+      'Mounts initramfs as temporary root (tmpfs)',
+    ]
+  },
+  {
+    tag: 'initramfs',
+    title: 'Early Userspace (initramfs)',
+    color: '#58a6ff',
+    timing: '~0.5–2s',
+    desc: 'A minimal root filesystem in RAM. Contains udev rules, drivers, and scripts to locate and mount the real root partition — handling encrypted volumes (LUKS), LVM, RAID, or network boot.',
+    code: [
+      '<span class="comment"># /init script inside initramfs</span>',
+      '<span class="kw">modprobe</span> nvme ext4 dm-crypt',
+      '<span class="kw">cryptsetup</span> open <span class="path">/dev/nvme0n1p3</span> root',
+      '<span class="kw">mount</span> <span class="path">/dev/mapper/root</span> <span class="path">/sysroot</span>',
+      '<span class="kw">switch_root</span> <span class="path">/sysroot</span> <span class="path">/sbin/init</span>',
+    ],
+    details: [
+      'Built by dracut or mkinitcpio from installed modules',
+      'Runs /init (shell or systemd minimal instance)',
+      'udev triggers device node creation for block devices',
+      'Prompts for LUKS passphrase if disk is encrypted',
+      'switch_root pivots to real root, discards initramfs',
+    ]
+  },
+  {
+    tag: 'PID 1',
+    title: 'systemd (init) starts',
+    color: '#3fb950',
+    timing: '~0.3s',
+    desc: 'systemd is executed as PID 1 — the ancestor of all processes. It reads unit files, builds a dependency graph, and activates targets in parallel.',
+    code: [
+      'systemd[<span class="val">1</span>]: Inserted module <span class="val">\'autofs4\'</span>',
+      'systemd[<span class="val">1</span>]: <span class="kw">Starting</span> <span class="path">default.target</span>...',
+      '<span class="comment"># Parallel activation begins</span>',
+    ],
+    details: [
+      'Reads /etc/systemd/system/ and /lib/systemd/system/',
+      'Mounts API filesystems: /proc, /sys, /dev, /run',
+      'Activates socket units first (socket activation)',
+      'SysV-compat: runs /etc/init.d scripts if present',
+      'Logs to the journal (/run/log/journal/)',
+    ]
+  },
+  {
+    tag: 'Services',
+    title: 'Target Activation & Services',
+    color: '#3fb950',
+    timing: '~2–15s',
+    desc: 'systemd walks the target chain: sysinit.target → basic.target → multi-user.target → graphical.target. Services (networking, udev, D-Bus, logging) start in parallel.',
+    code: [
+      '<span class="comment"># systemctl list-dependencies graphical.target</span>',
+      '<span class="path">sysinit.target</span>',
+      '  └─ <span class="path">basic.target</span>',
+      '       └─ <span class="path">multi-user.target</span>',
+      '            └─ <span class="path">graphical.target</span>  ← <span class="val">active</span>',
+    ],
+    details: [
+      'udev rules create /dev nodes, loads firmware',
+      'NetworkManager or systemd-networkd configures NICs',
+      'D-Bus daemon starts — IPC backbone for desktop',
+      'Polkit, logind, bluetoothd, cups start as needed',
+      'systemd-resolved for DNS; tmpfiles.d cleans /tmp',
+    ]
+  },
+  {
+    tag: 'Display',
+    title: 'Display Manager (GDM / SDDM / LightDM)',
+    color: '#bc8cff',
+    timing: '~1–3s',
+    desc: 'The display manager starts the X server or Wayland compositor, renders the lock screen/login UI, and waits for credentials before launching the desktop session.',
+    code: [
+      'gdm[<span class="val">1841</span>]: GDM version <span class="val">46.0</span>',
+      'gdm[<span class="val">1841</span>]: <span class="kw">Starting</span> Wayland (gnome-shell)',
+      '<span class="comment"># PAM authentication stack loaded</span>',
+      'pam_unix: <span class="kw">session</span> opened for user <span class="val">root</span>',
+    ],
+    details: [
+      'GDM runs as a systemd service (display-manager.service)',
+      'Launches gnome-shell or KWin as Wayland compositor',
+      'DRM/KMS kernel subsystem drives GPU output',
+      'PAM modules handle authentication (pam_unix, pam_fprintd)',
+      'Creates a logind session scope for the user',
+    ]
+  },
+  {
+    tag: 'Lock Screen',
+    title: 'Lock Screen Ready',
+    color: '#bc8cff',
+    timing: '–',
+    desc: 'The graphical lock screen is presented. The user authenticates (password, PIN, fingerprint, smart card). On success, the full desktop session spawns and the boot is complete.',
+    code: [
+      '<span class="comment"># Total boot time (systemd-analyze)</span>',
+      'Startup finished in <span class="val">1.2s</span> (firmware)',
+      '  + <span class="val">2.1s</span> (loader) + <span class="val">1.8s</span> (kernel)',
+      '  + <span class="val">6.4s</span> (userspace) = <span class="val">11.5s</span>',
+    ],
+    details: [
+      'GNOME Shell renders lock screen via Clutter/Cogl',
+      'gnome-keyring daemon unlocked on auth success',
+      'XDG_SESSION_TYPE=wayland / x11 exported',
+      'Autostart .desktop entries processed by the session manager',
+      'User systemd instance (user@UID.service) activates',
+    ]
+  },
+];
+
+function render() {
+  const container = document.getElementById('pipeline');
+  stages.forEach((s, i) => {
+    const el = document.createElement('div');
+    el.className = 'stage';
+    el.style.setProperty('--stage-color', s.color);
+    el.innerHTML = `
+      <div class="stage-inner" onclick="toggleExpand(${i})">
+        <div class="timeline-col">
+          <div class="dot"></div>
+          <div class="label">${s.timing}</div>
+          <div class="line"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="tag">${s.tag}</div>
+            <div class="card-title">${s.title}</div>
+          </div>
+          <div class="card-desc">${s.desc}</div>
+          <div class="code-block">${s.code.join('<br>')}</div>
+          <button class="expand-btn" id="btn-${i}">
+            <span id="arrow-${i}">▶</span> details
+          </button>
+          <div class="expandable" id="exp-${i}">
+            <div class="detail-list">
+              ${s.details.map(d => `<div class="detail-item"><span class="di">→</span><span>${d}</span></div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    container.appendChild(el);
+  });
+}
+
+function toggleExpand(i) {
+  const exp = document.getElementById('exp-' + i);
+  const arrow = document.getElementById('arrow-' + i);
+  const open = exp.classList.toggle('open');
+  arrow.textContent = open ? '▼' : '▶';
+}
+
+function animateIn() {
+  const stages = document.querySelectorAll('.stage');
+  const progress = document.getElementById('progress');
+  stages.forEach((el, i) => {
+    setTimeout(() => {
+      el.classList.add('visible');
+      progress.style.width = ((i + 1) / stages.length * 100) + '%';
+    }, i * 150);
+  });
+}
+
+render();
+setTimeout(animateIn, 100);
+</script>
+</body>
+</html>
